@@ -20,6 +20,7 @@ import { formatCurrency } from "@/lib/admin/format";
 import { fromCents } from "@/lib/admin/finance/money";
 import { cn } from "@/lib/utils";
 import { IssueReviewDialog } from "@/components/admin/finance/issue-review-dialog";
+import { SriLookupButton } from "@/components/admin/sri-lookup-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -389,6 +390,18 @@ export function IssueInvoiceForm({ data, issueDayLabel }: { data: IssueInvoiceDa
                   <p className="text-xs text-red-600 dark:text-red-400">{idCheck.error}</p>
                 ) : idCheck.ok && idCheck.warning ? (
                   <p className="text-xs text-amber-700 dark:text-amber-300">{idCheck.warning}</p>
+                ) : null}
+                {buyer.idType === "04" || buyer.idType === "05" ? (
+                  <SriLookupButton
+                    value={buyer.id}
+                    disabled={!idCheck.ok}
+                    ignoreClientId={clientId || undefined}
+                    onFound={(t) => {
+                      // The razón social must match the RUC exactly; the address only fills a gap.
+                      setBuyer((b) => ({ ...b, name: t.legalName, address: b.address.trim() || t.address || "" }));
+                      if (client && (client.taxId !== buyer.id || client.legalName !== t.legalName)) setUpdateClient(true);
+                    }}
+                  />
                 ) : null}
               </Field>
             </div>
