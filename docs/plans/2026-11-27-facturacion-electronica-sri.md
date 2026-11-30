@@ -1,7 +1,7 @@
 # Plan: Facturación electrónica SRI
 
 **Creado:** 2026-11-27
-**Estado:** 🟢 Fase A y B1–B6 en producción desde el 2026-11-27 (`main` 1b4f912); búsqueda del comprador en el SRI desde el 2026-11-30. **Siguiente:** B7 en producción: subir la firma, elegir el régimen, «Habilitar producción» y emitir la primera factura real de bajo monto. B0.2/B0.3 (contador) se consultan después, por decisión de Sebastián.
+**Estado:** 🟢 Fases A y B1–B7 en producción. Primera factura real emitida desde VeegHub y AUTORIZADA el 2026-11-30. Búsqueda del comprador en el SRI desde el 2026-11-30. **Siguiente:** B8 (nota de crédito). Con el contador: B0.2/B0.3 y si el desarrollo de software (J62010101) cabe en Negocio Popular.
 **Ramas:** una por subfase (`feat/sri-a1-lector-xml`, `feat/sri-b2-xml`, …) → `develop` → `main`. Las de la Fase B van apiladas, cada una sobre la anterior, hasta que se despliegue el lote.
 
 ---
@@ -39,7 +39,7 @@ Antes de escribir código revisa:
 | **B4** | Cliente SRI: recepción, autorización, reintentos y máquina de estados | B3 | ✅ en producción |
 | **B5** | RIDE en PDF (Anexo 2 de la ficha) con el estilo de `lib/pdf` | B2 | ✅ en producción |
 | **B6** | Pantalla «Emitir factura», catálogo, plan de pagos, envío XML+RIDE | B4, B5 | ✅ en producción; 4 facturas AUTORIZADAS en `celcer` desde la pantalla |
-| **B7** | Paso a producción | B6 | 🟡 código desplegado y variables en Vercel; faltan los pasos en la app (ver bitácora del cierre) |
+| **B7** | Paso a producción | B6 | ✅ en producción; primera factura real AUTORIZADA el 2026-11-30 |
 | **B8** | Nota de crédito (anulaciones después del día 7) | B7 | ⬜ |
 
 **Orden:** A1 → A2 → A3, mientras B0 avanza en paralelo; después B1 → B2 → B3 → B4 → B5 → B6 → B7, y B8 al final.
@@ -503,3 +503,10 @@ Migración aditiva: las facturas actuales quedan como `UPLOADED`.
   - Portado de quilloac (`src/lib/sri.ts`), más `Establecimiento/consultarPorNumeroRuc` para la dirección.
   - **Correo y teléfono:** el catastro público del SRI no los entrega (probado 2026-11-30). El facturador del SRI los llena porque usa la sesión del contribuyente. La única fuente por API es Datacil (`/v1/ecuador/data/ruc/{ruc}/details`, de pago, teléfono solo en sociedades). **Decisión de Sebastián:** no integrarla; el correo se escribe una vez y queda en el cliente.
   - Probado en el navegador: claro, oscuro y 390 px (iframe, porque la ventana no baja de 500 px). 181 tests en verde.
+- **2026-11-30, B7 cerrado:**
+  - En producción: vigencia de Impuestos «RIMPE · Negocio Popular» desde el 12/05/2026 (inicio de actividades), tarifas `0`; firma subida; punto 001-002 de PRODUCCION habilitado.
+  - **Primera factura real** emitida desde VeegHub, del proyecto Del Agro: **AUTORIZADA** (lo confirmó Sebastián).
+  - **Pendientes:**
+    - B8, nota de crédito: hoy una factura emitida no se puede corregir.
+    - Contador: B0.2, B0.3 y si la actividad J62010101 (software) cabe en RIMPE Negocio Popular, porque el RIMPE excluye algunos servicios profesionales. También desde cuándo aplica el paso a Emprendedor al superar los USD 20 000.
+    - Al pasar a Emprendedor: crear una vigencia nueva («RIMPE · Emprendedor», tarifas `0, 15`), sin tocar código.
