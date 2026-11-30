@@ -111,3 +111,4 @@ DRAFT ─firma→ SIGNED ─recepción→ RECEIVED ─autorización→ AUTHORIZE
 - La razón social siempre se reemplaza (debe coincidir con el RUC); dirección y nombre visible solo si están vacíos.
 - Avisa si el RUC no está ACTIVO o si ya existe un cliente con esa identificación.
 - Caché por instancia (24 h acierto, 1 h fallo). Si el SRI no responde, se llena a mano; nunca bloquea.
+- **Sin correo ni teléfono:** el catastro público no los publica. Se escriben a mano una vez y, con «Guardar estos datos en el cliente», quedan para las siguientes facturas. Por API solo los da Datacil (de pago); se decidió no integrarla (2026-11-30).

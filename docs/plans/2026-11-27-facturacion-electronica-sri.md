@@ -1,7 +1,7 @@
 # Plan: Facturación electrónica SRI
 
 **Creado:** 2026-11-27
-**Estado:** 🟢 Fase A y B1–B6 en producción desde el 2026-11-27 (`main` 1b4f912). **Siguiente:** B7 en producción: subir la firma, elegir el régimen, «Habilitar producción» y emitir la primera factura real de bajo monto. B0.2/B0.3 (contador) se consultan después, por decisión de Sebastián.
+**Estado:** 🟢 Fase A y B1–B6 en producción desde el 2026-11-27 (`main` 1b4f912); búsqueda del comprador en el SRI desde el 2026-11-30. **Siguiente:** B7 en producción: subir la firma, elegir el régimen, «Habilitar producción» y emitir la primera factura real de bajo monto. B0.2/B0.3 (contador) se consultan después, por decisión de Sebastián.
 **Ramas:** una por subfase (`feat/sri-a1-lector-xml`, `feat/sri-b2-xml`, …) → `develop` → `main`. Las de la Fase B van apiladas, cada una sobre la anterior, hasta que se despliegue el lote.
 
 ---
@@ -498,3 +498,8 @@ Migración aditiva: las facturas actuales quedan como `UPLOADED`.
     5. Si algo falla: la tarjeta «SRI» de la factura muestra el estado y el mensaje del SRI; el cron la retoma cada 15 min.
   - **Pendientes:** B0.2/B0.3 con el contador; nota de crédito (B8); mensajes crudos del firmador hacia el admin y `omit` de `sriXml` en las listas (menores, de la auditoría); el margen cobrado de Egresos (fuera del SRI).
 
+- **2026-11-30, búsqueda del comprador en el SRI** (rama `feat/sri-ruc-lookup`):
+  - «Buscar en el SRI» en Nueva factura (RUC o cédula) y en el diálogo de cliente. Trae razón social, estado, tipo, régimen, agente de retención y la dirección de la matriz. Avisa si el RUC no está ACTIVO o si ya existe el cliente. Detalle en el runbook de emisión.
+  - Portado de quilloac (`src/lib/sri.ts`), más `Establecimiento/consultarPorNumeroRuc` para la dirección.
+  - **Correo y teléfono:** el catastro público del SRI no los entrega (probado 2026-11-30). El facturador del SRI los llena porque usa la sesión del contribuyente. La única fuente por API es Datacil (`/v1/ecuador/data/ruc/{ruc}/details`, de pago, teléfono solo en sociedades). **Decisión de Sebastián:** no integrarla; el correo se escribe una vez y queda en el cliente.
+  - Probado en el navegador: claro, oscuro y 390 px (iframe, porque la ventana no baja de 500 px). 181 tests en verde.
