@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -22,6 +22,8 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { SriLookupButton } from "@/components/admin/sri-lookup-button";
+import type { SriTaxpayer } from "@/lib/sri/taxpayer";
 
 type Props = {
   id: string;
@@ -36,9 +38,26 @@ type Props = {
   notes: string | null;
 };
 
+/** Fills the form from the SRI: razón social always (it must match the RUC), the rest only when empty. */
+function fillFromSri(form: HTMLFormElement | null, taxpayer: SriTaxpayer) {
+  if (!form) return;
+  const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
+  const set = (name: string, value: string | null, onlyIfEmpty: boolean) => {
+    const el = field(name);
+    if (!el || !value || (onlyIfEmpty && el.value.trim())) return;
+    el.value = value;
+  };
+  set("legalName", taxpayer.legalName, false);
+  set("name", taxpayer.tradeName ?? taxpayer.legalName, true);
+  set("address", taxpayer.address, true);
+}
+
 function ClientFields({ client }: { client?: Props }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [taxId, setTaxId] = useState(client?.taxId ?? "");
+
   return (
-    <FieldGroup>
+    <FieldGroup ref={ref}>
       <Field>
         <FieldLabel>Nombre visible</FieldLabel>
         <Input name="name" defaultValue={client?.name ?? ""} required />
@@ -50,7 +69,18 @@ function ClientFields({ client }: { client?: Props }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <Field>
           <FieldLabel>RUC o cédula</FieldLabel>
-          <Input name="taxId" defaultValue={client?.taxId ?? ""} />
+          <Input
+            name="taxId"
+            value={taxId}
+            onChange={(e) => setTaxId(e.target.value)}
+            inputMode="numeric"
+            className="font-mono tabular-nums"
+          />
+          <SriLookupButton
+            value={taxId}
+            ignoreClientId={client?.id}
+            onFound={(t) => fillFromSri(ref.current?.closest("form") ?? null, t)}
+          />
         </Field>
         <Field>
           <FieldLabel>Teléfono</FieldLabel>

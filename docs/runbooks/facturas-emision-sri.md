@@ -100,3 +100,14 @@ DRAFT ─firma→ SIGNED ─recepción→ RECEIVED ─autorización→ AUTHORIZE
 - **La recepción no se reintenta.** Si vence el tiempo, el resultado es incierto. Antes de reenviar se consulta la autorización: un reenvío con la misma clave devuelve el error 43.
 - **Los tests no llaman al SRI** y usan un `.p12` autofirmado que se genera en el momento. La validación con el XSD se salta si la máquina no tiene `xmllint`.
 - **`next dev` y migraciones:** si se agregan modelos de Prisma con el servidor corriendo, hay que reiniciarlo. Si no, el cliente Prisma viejo falla con «Cannot read properties of undefined».
+
+## Buscar un cliente en el SRI
+
+«Buscar en el SRI» (Nueva factura, con RUC o cédula, y el diálogo de cliente) consulta el catastro público del SRI con `lib/sri/taxpayer.ts`, portado de quilloac:
+
+- `ConsolidadoContribuyente/obtenerPorNumerosRuc`: razón social, estado, tipo, régimen, agente de retención.
+- `Establecimiento/consultarPorNumeroRuc`: dirección de la matriz (quilloac no la usa).
+- Una cédula se consulta como `cédula + 001`. No hay email ni teléfono.
+- La razón social siempre se reemplaza (debe coincidir con el RUC); dirección y nombre visible solo si están vacíos.
+- Avisa si el RUC no está ACTIVO o si ya existe un cliente con esa identificación.
+- Caché por instancia (24 h acierto, 1 h fallo). Si el SRI no responde, se llena a mano; nunca bloquea.
