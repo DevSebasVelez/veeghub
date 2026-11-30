@@ -2,7 +2,7 @@
 
 Lo que VeegHub necesita para emitir facturas propias. Plan completo y bitácora: `docs/plans/2026-11-27-facturacion-electronica-sri.md`.
 
-> **Regla de oro:** nada llega al SRI de producción sin un clic humano de «Emitir». Todo lo de esta guía apunta a `celcer` (pruebas).
+> **Regla de oro:** nada llega al SRI de producción sin un clic humano de «Emitir». Las pruebas y scripts de esta guía apuntan a `celcer` (pruebas). Producción está habilitada desde el 2026-11-30.
 
 ## Piezas
 
@@ -45,6 +45,11 @@ Lo que VeegHub necesita para emitir facturas propias. Plan completo y bitácora:
 
 ## Habilitar producción
 
+Hecho el 2026-11-30. Se deja como referencia para un entorno nuevo o una firma nueva.
+
+**Vigencia de Impuestos actual:** régimen `RIMPE - NEGOCIO POPULAR`, régimen de factura «RIMPE · Negocio Popular», desde el 12/05/2026, tarifas `0`. Al pasar a Emprendedor se crea una vigencia nueva («RIMPE · Emprendedor», tarifas `0, 15`).
+
+
 1. En Vercel (Production): `SRI_CERT_KEY` (*Sensitive*) y `SRI_ALLOW_PRODUCTION=true`. La plantilla está en `.env.vercel`, que git ignora.
 2. En la app: régimen en la vigencia actual y firma subida (pasos de arriba).
 3. Finanzas › Impuestos › «Emisión en el SRI» → **Habilitar producción**. Crea el punto 001-002 de PRODUCCION con el primer secuencial que indiques (1 si nunca se usó en el facturador del SRI). Solo se habilita cuando el checklist está en verde y con una confirmación explícita.
@@ -86,7 +91,7 @@ DRAFT ─firma→ SIGNED ─recepción→ RECEIVED ─autorización→ AUTHORIZE
   - el cron de marketing (`/api/cron/marketing`, cada 15 min), que procesa hasta 5 facturas en 20 s.
 
   Un lease de 90 s impide que dos procesos avancen la misma factura.
-- **Producción** está bloqueada en el código salvo `SRI_ALLOW_PRODUCTION=true`. No se define hasta el paso a producción (B7).
+- **Producción** está bloqueada en el código salvo `SRI_ALLOW_PRODUCTION=true`, que está definida en Vercel desde B7.
 - **Al autorizar:** se guardan el `<autorizacion>` (XML autorizado) y el RIDE como archivos de la factura y, solo en PRODUCCION, se ligan los hitos de sus ítems. Si falla, el cron lo reintenta.
 - **Pagos:** una emitida se puede facturar sin hitos. En su ficha, «Plan de pagos» crea las cuotas (hitos ligados), «Ligar hitos» suma hitos existentes y «Cobrar» registra el pago. Una emitida pasa a «Pagada» cuando lo cobrado más lo retenido llega a su total (`syncInvoicePaidStatus`).
 - **Pruebas no se mezcla:** las facturas de PRUEBAS se listan con etiqueta pero no suman en cifras, reportes ni exportaciones (`REAL_INVOICES`) y no ligan ni reservan hitos.
