@@ -29,6 +29,14 @@ type Status = "DRAFT" | "SIGNED" | "RECEIVED" | "RETURNED" | "AUTHORIZED" | "NOT
 type Live = { status: Status | null; problem: string | null; number: string | null; documentsReady: boolean };
 type Phase = "review" | "creating" | "sending" | "done";
 
+const EMPTY_LIVE: Live = { status: null, problem: null, number: null, documentsReady: false };
+
+// The poll answers every 1.2 s with the same status most of the time: keep
+// the old object then, so nothing re-renders for nothing.
+function sameLive(a: Live, b: Live) {
+  return a.status === b.status && a.problem === b.problem && a.number === b.number && a.documentsReady === b.documentsReady;
+}
+
 const STEPS: Array<{ label: string; doneFrom: Status[] }> = [
   { label: "Firmando con tu firma electrónica", doneFrom: ["SIGNED", "RECEIVED", "AUTHORIZED", "NOT_AUTHORIZED", "RETURNED"] },
   { label: "Enviando al SRI", doneFrom: ["RECEIVED", "AUTHORIZED", "NOT_AUTHORIZED"] },
@@ -75,7 +83,10 @@ export function IssueReviewDialog({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("review");
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
-  const [live, setLive] = useState<Live>({ status: null, problem: null, number: null, documentsReady: false });
+  const [live, setLive] = useState<Live>(EMPTY_LIVE);
+  // The authorized RIDE loads behind the preview and only takes its place
+  // once the PDF viewer has painted it: no blank frame in between.
+  const [authorizedShown, setAuthorizedShown] = useState(false);
   const [pending, setPending] = useState(false);
   // One id per review: retrying «Emitir» after a lost answer returns the
   // invoice already created instead of issuing a second one.
@@ -109,6 +120,10 @@ export function IssueReviewDialog({
       }
       setPreviewUrl(URL.createObjectURL(await response.blob()));
       setRequestId(crypto.randomUUID());
+      setInvoiceId(null);
+      setLive(EMPTY_LIVE);
+      setPending(false);
+      setAuthorizedShown(false);
       setPhase("review");
       setOpen(true);
     } catch (error) {
@@ -118,9 +133,13 @@ export function IssueReviewDialog({
     }
   }
 
+  function applyLive(next: Live) {
+    setLive((current) => (sameLive(current, next) ? current : next));
+  }
+
   async function readStatus(id: string) {
-    const response = await fetch(`/admin/facturas/${id}/estado`, { cache: "no-store" });
-    if (response.ok) setLive((await response.json()) as Live);
+    const response = await fetch(`/admin/facturas/${id}/estado`, { cache: "no-store" }).catch(() => null);
+    if (response?.ok) applyLive((await response.json()) as Live);
   }
 
   async function emit() {
@@ -147,7 +166,9 @@ export function IssueReviewDialog({
         await new Promise((resolve) => setTimeout(resolve, 1200));
         if (!polling.current) break;
         const response = await fetch(`/admin/facturas/${id}/estado`, { cache: "no-store" }).catch(() => null);
-        if (response?.ok && polling.current) setLive((await response.json()) as Live);
+        if (!response?.ok) continue;
+        const next = (await response.json().catch(() => null)) as Live | null;
+        if (next && polling.current) applyLive(next);
       }
     })();
     let sent: Awaited<ReturnType<typeof sendIssued>>;
@@ -174,6 +195,7 @@ export function IssueReviewDialog({
   }
 
   const status = live.status;
+  const authorizedReady = phase === "done" && status === "AUTHORIZED" && Boolean(invoiceId);
   const failed = status === "RETURNED" || status === "NOT_AUTHORIZED";
   const stepState = (index: number): "done" | "active" | "todo" | "failed" => {
     if (!status) return "todo";
@@ -194,7 +216,7 @@ export function IssueReviewDialog({
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
-          className="max-h-[95svh] overflow-y-auto sm:max-w-5xl"
+          className="flex h-[min(52rem,94svh)] flex-col overflow-hidden sm:max-w-5xl"
           showCloseButton={!busy}
           onInteractOutside={(e) => busy && e.preventDefault()}
           onEscapeKeyDown={(e) => busy && e.preventDefault()}
@@ -208,24 +230,33 @@ export function IssueReviewDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem]">
-            <div className="self-start overflow-hidden rounded-xl border bg-muted/40">
+          {/* Fixed size: the steps, the outcome and the send form change the side
+              column, never the dialog, so it does not grow, re-center or flash
+              a scrollbar while the SRI answers. */}
+          <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 [scrollbar-gutter:stable] lg:mx-0 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:px-0">
+            <div className="relative h-[45svh] shrink-0 overflow-hidden rounded-xl border bg-muted/40 lg:h-full">
+              {/* Stays under the authorized RIDE while it fades in. */}
               {previewUrl ? (
                 <iframe
-                  // Once authorized, the real RIDE replaces the preview.
-                  key={live.status === "AUTHORIZED" && phase === "done" ? "authorized" : "preview"}
-                  src={
-                    live.status === "AUTHORIZED" && phase === "done" && invoiceId
-                      ? `/admin/facturas/${invoiceId}/ride#toolbar=0&navpanes=0`
-                      : `${previewUrl}#toolbar=0&navpanes=0`
-                  }
-                  title={live.status === "AUTHORIZED" ? "RIDE autorizado" : "Vista previa del RIDE"}
-                  className="h-[45svh] w-full lg:h-[70svh]"
+                  src={`${previewUrl}#toolbar=0&navpanes=0`}
+                  title="Vista previa del RIDE"
+                  className="absolute inset-0 size-full"
+                />
+              ) : null}
+              {authorizedReady ? (
+                <iframe
+                  src={`/admin/facturas/${invoiceId}/ride#toolbar=0&navpanes=0`}
+                  title="RIDE autorizado"
+                  onLoad={() => setAuthorizedShown(true)}
+                  className={cn(
+                    "absolute inset-0 size-full transition-opacity duration-300",
+                    authorizedShown ? "opacity-100" : "pointer-events-none opacity-0",
+                  )}
                 />
               ) : null}
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1 lg:[scrollbar-gutter:stable]">
               {phase === "review" || phase === "creating" ? (
                 <>
                   <dl className="space-y-3 rounded-xl bg-muted/40 p-4 text-sm">
@@ -269,12 +300,19 @@ export function IssueReviewDialog({
                     {STEPS.map((step, index) => (
                       <Step key={step.label} label={step.label} state={stepState(index)} />
                     ))}
-                    {status === "AUTHORIZED" ? (
-                      <Step
-                        label="Guardando el XML autorizado y el RIDE"
-                        state={live.documentsReady ? "done" : phase === "done" ? "failed" : "active"}
-                      />
-                    ) : null}
+                    {/* Always listed, so the list does not grow when the SRI authorizes. */}
+                    <Step
+                      label="Guardando el XML autorizado y el RIDE"
+                      state={
+                        live.documentsReady
+                          ? "done"
+                          : status !== "AUTHORIZED"
+                            ? "todo"
+                            : phase === "done"
+                              ? "failed"
+                              : "active"
+                      }
+                    />
                   </ol>
 
                   {phase === "done" ? (
