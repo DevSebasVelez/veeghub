@@ -1,9 +1,17 @@
 import prisma from "@/lib/db/prisma";
+import { dayStartUtc } from "@/lib/admin/format";
+import {
+  receivableScopeWhere,
+  type ReceivableScope,
+} from "@/lib/admin/queries/receivables";
 
-export async function getFinanceHeaderData() {
+/** Header dialogs + KPI cards. The KPIs follow the client/project filter. */
+export async function getFinanceHeaderData(scope: ReceivableScope = {}) {
+  const scoped = receivableScopeWhere(scope);
   const [
     clients,
     projects,
+    filterProjects,
     pendingForPayment,
     pendingAgg,
     collectedAgg,
@@ -17,6 +25,15 @@ export async function getFinanceHeaderData() {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    prisma.project.findMany({
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        clientId: true,
+        client: { select: { name: true } },
+      },
+    }),
     prisma.receivable.findMany({
       where: { status: { notIn: ["PAID", "CANCELLED"] } },
       orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
@@ -28,14 +45,19 @@ export async function getFinanceHeaderData() {
       },
     }),
     prisma.receivable.aggregate({
-      where: { status: { notIn: ["PAID", "CANCELLED"] } },
+      where: { ...scoped, status: { notIn: ["PAID", "CANCELLED"] } },
       _sum: { amount: true, paidAmount: true, withheldAmount: true },
     }),
-    prisma.payment.aggregate({ _sum: { amount: true } }),
+    prisma.payment.aggregate({
+      where: scope.clientId || scope.projectId ? { receivable: scoped } : {},
+      _sum: { amount: true },
+    }),
     prisma.receivable.count({
       where: {
+        ...scoped,
         status: { notIn: ["PAID", "CANCELLED"] },
-        dueDate: { lt: new Date() },
+        // dueDate is a @db.Date: Ecuador's today at UTC midnight.
+        dueDate: { lt: dayStartUtc(new Date()) },
       },
     }),
   ]);
@@ -43,6 +65,7 @@ export async function getFinanceHeaderData() {
   return {
     clients,
     projects,
+    filterProjects,
     pendingForPayment,
     totalPending:
       Number(pendingAgg._sum.amount ?? 0) -
