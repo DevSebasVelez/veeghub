@@ -15,12 +15,10 @@ import { deletePayment } from "@/lib/admin/actions/payments/actions";
 import { CredentialDialog } from "@/components/admin/dialogs/credential-dialog";
 import { CredentialViewDialog } from "@/components/admin/dialogs/credential-view-dialog";
 import { CreateFolderDialog } from "@/components/admin/dialogs/folder-dialog";
-import { QuickInvoiceDialog } from "@/components/admin/dialogs/invoice-dialog";
 import { ProjectDialog } from "@/components/admin/dialogs/project-dialog";
 import {
   EditPaymentDialog,
   ReceivableDialog,
-  SinglePaymentDialog,
 } from "@/components/admin/dialogs/receivable-dialog";
 import {
   AccountStatementDialog,
@@ -28,6 +26,7 @@ import {
 } from "@/components/admin/dialogs/receipt-dialogs";
 import { TaskDialog } from "@/components/admin/dialogs/task-dialog";
 import { ConfirmActionButton } from "@/components/admin/finance/confirm-action-button";
+import { HitoRow } from "@/components/admin/finance/hito-row";
 import { ProjectExpensesPanel } from "@/components/admin/finance/project-expenses-panel";
 import { TableSkeleton } from "@/components/admin/skeletons";
 import { TaskTitleEditor } from "@/components/admin/task-title-editor";
@@ -42,10 +41,10 @@ import {
   forDriveViewFile,
   forDriveViewFolder,
   forProjectDialog,
-  forReceivableDialog,
   forTaskDialog,
 } from "@/lib/admin/serialize";
 import prisma from "@/lib/db/prisma";
+import { describeReceivable } from "@/lib/admin/receivable-progress";
 import {
   dateOnlyParts,
   formatCurrency,
@@ -139,8 +138,17 @@ export default async function ProjectDetailPage({
         include: {
           client: true,
           invoice: { select: { id: true, invoiceNumber: true, status: true } },
+          payments: {
+            select: { paidAt: true },
+            orderBy: { paidAt: "desc" },
+            take: 1,
+          },
         },
-        orderBy: { createdAt: "desc" },
+        // Payment schedule order: by expected date, undated ones last.
+        orderBy: [
+          { dueDate: { sort: "asc", nulls: "last" } },
+          { createdAt: "asc" },
+        ],
       },
       credentials: {
         include: { client: true, project: true },
@@ -280,6 +288,24 @@ export default async function ProjectDetailPage({
   const projectPaymentsTotal = projectPayments.reduce(
     (s, p) => s + Number(p.amount),
     0,
+  );
+
+  // Milestone plan progress. Withholdings settle a balance like a payment, so
+  // "collected" is what is no longer owed; cancelled milestones don't count.
+  const hitoTotals = project.receivables.reduce(
+    (acc, r) => {
+      const d = describeReceivable(r);
+      if (d.phase === "cancelled") return acc;
+      acc.count += 1;
+      acc.total += d.amount;
+      acc.collected += d.amount - d.remaining;
+      if (d.isOpen) {
+        acc.open += 1;
+        acc.pending += d.remaining;
+      }
+      return acc;
+    },
+    { count: 0, total: 0, collected: 0, pending: 0, open: 0 },
   );
 
   return (
@@ -638,107 +664,52 @@ export default async function ProjectDetailPage({
           pagos: (
           <div className="space-y-5">
             {/* Hitos card */}
-            <Card className="rounded-lg">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle>Hitos</CardTitle>
-                  <ReceivableDialog
-                    clients={clients}
-                    projects={projects}
-                    mode="create"
-                    fixedClientId={project.client?.id ?? undefined}
-                    fixedProjectId={id}
+            <section className="rounded-2xl border bg-card">
+              <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold">Hitos</h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {hitoTotals.count === 0
+                      ? "Plan de cobros del proyecto."
+                      : `Cobrado ${formatCurrency(hitoTotals.collected.toFixed(2))} de ${formatCurrency(hitoTotals.total.toFixed(2))} · ${hitoTotals.open === 0 ? "todo cobrado" : `${hitoTotals.open} por cobrar (${formatCurrency(hitoTotals.pending.toFixed(2))})`}`}
+                  </p>
+                </div>
+                <ReceivableDialog
+                  clients={clients}
+                  projects={projects}
+                  mode="create"
+                  fixedClientId={project.client?.id ?? undefined}
+                  fixedProjectId={id}
+                />
+              </div>
+              {hitoTotals.total > 0 ? (
+                <div className="px-5 pt-3">
+                  <Progress
+                    value={(hitoTotals.collected / hitoTotals.total) * 100}
+                    className="h-1.5 [&>[data-slot=progress-indicator]]:bg-emerald-500"
+                    aria-label="Avance de cobro"
                   />
                 </div>
-              </CardHeader>
-              <CardContent className="p-0 pb-3">
-                {project.receivables.length === 0 ? (
-                  <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-                    Sin hitos de cobro.
-                  </p>
-                ) : (
-                  <div className="divide-y">
-                    {project.receivables.map((r) => {
-                      const remaining = Number(r.amount) - Number(r.paidAmount) - Number(r.withheldAmount);
-                      const isPaid = remaining <= 0;
-                      return (
-                        <div
-                          key={r.id}
-                          className="group flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/30"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <StatusBadge value={r.status} />
-                              {r.invoice ? (
-                                <Link
-                                  href={`/admin/facturas/${r.invoice.id}`}
-                                  className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400"
-                                >
-                                  Factura
-                                  {r.invoice.invoiceNumber
-                                    ? ` ${r.invoice.invoiceNumber}`
-                                    : ""}
-                                  {r.invoice.status === "PAID" ? " ✓" : ""}
-                                </Link>
-                              ) : (
-                                <span className="rounded-full border border-dashed px-2 py-0.5 text-xs text-muted-foreground/60">
-                                  Sin factura
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-0.5 truncate text-sm font-medium">
-                              {r.title}
-                            </div>
-                            <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                              <span>{formatCurrency(r.amount.toString())}</span>
-                              {remaining > 0 && remaining < Number(r.amount) ? (
-                                <span className="text-amber-600">
-                                  · {formatCurrency(remaining.toFixed(2))}{" "}
-                                  pendiente
-                                </span>
-                              ) : null}
-                              {isPaid ? (
-                                <span className="text-emerald-600">
-                                  · Pagado ✓
-                                </span>
-                              ) : null}
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
-                            {!r.invoice && project.clientId ? (
-                              <QuickInvoiceDialog
-                                clientsWithContext={invoiceCtxCreate}
-                                fixedClientId={project.clientId}
-                                fixedProjectId={id}
-                                fixedReceivableId={r.id}
-                                receivableTitle={r.title}
-                              />
-                            ) : null}
-                            {!isPaid ? (
-                              <SinglePaymentDialog
-                                receivable={{
-                                  id: r.id,
-                                  title: r.title,
-                                  amount: formatCurrency(r.amount.toString()),
-                                  remaining: formatCurrency(
-                                    remaining.toFixed(2),
-                                  ),
-                                }}
-                              />
-                            ) : null}
-                            <ReceivableDialog
-                              receivable={forReceivableDialog(r)}
-                              clients={clients}
-                              projects={projects}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+              ) : null}
+              {project.receivables.length === 0 ? (
+                <p className="px-5 py-8 text-center text-sm text-muted-foreground">
+                  Sin hitos de cobro. Agrega uno por cada pago que esperas
+                  (anticipo, avance, entrega final) con su fecha esperada.
+                </p>
+              ) : (
+                <div className="divide-y pt-1 pb-1">
+                  {project.receivables.map((r) => (
+                    <HitoRow
+                      key={r.id}
+                      item={r}
+                      clients={clients}
+                      projects={projects}
+                      invoiceCtx={invoiceCtxCreate}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
 
             {/* Pagos registrados */}
             <div className="space-y-4">
