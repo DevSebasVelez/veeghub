@@ -63,6 +63,7 @@ export function ReceivableDialog({
   mode = "edit",
   fixedClientId,
   fixedProjectId,
+  compact = false,
 }: {
   receivable?: ReceivableProps;
   clients: EntityOption[];
@@ -70,6 +71,8 @@ export function ReceivableDialog({
   mode?: "create" | "edit";
   fixedClientId?: string;
   fixedProjectId?: string;
+  /** Icon-only edit trigger sized like the row's other actions. */
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -102,6 +105,13 @@ export function ReceivableDialog({
       <DialogTrigger asChild>
         {mode === "create" ? (
           <CreateTrigger label="Nuevo hito" />
+        ) : compact ? (
+          <EditTrigger
+            label=""
+            aria-label="Editar hito"
+            title="Editar hito"
+            className="size-7 p-0"
+          />
         ) : (
           <EditTrigger />
         )}
