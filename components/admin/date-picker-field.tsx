@@ -18,6 +18,9 @@ import { cn } from "@/lib/utils";
 // never crosses a timezone boundary. Conversion to a Date only happens at the
 // Calendar component boundary (local-noon construction avoids DST edge cases).
 
+const YEARS_BACK = 10;
+const YEARS_AHEAD = 10;
+
 function toIsoDate(value: Date | string | null | undefined): string {
   if (!value) return "";
   const d = value instanceof Date ? value : new Date(value);
@@ -56,6 +59,16 @@ export function DatePickerField({
   const selected = fromIsoDate(iso);
   const [open, setOpen] = useState(false);
 
+  // Year dropdown range. react-day-picker defaults to 100 years back through
+  // the end of the current year, which blocks future dates (planned
+  // milestones, end dates). Use a business-sized window instead, widened to
+  // include the selected date if it falls outside.
+  const thisYear = new Date().getFullYear();
+  const startYear = Math.min(thisYear - YEARS_BACK, selected?.getFullYear() ?? thisYear);
+  const endYear = Math.max(thisYear + YEARS_AHEAD, selected?.getFullYear() ?? thisYear);
+  const startMonth = new Date(startYear, 0, 1);
+  const endMonth = new Date(endYear, 11, 31);
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {name ? <input type="hidden" name={name} value={iso} /> : null}
@@ -93,6 +106,8 @@ export function DatePickerField({
           defaultMonth={selected}
           locale={es}
           captionLayout="dropdown"
+          startMonth={startMonth}
+          endMonth={endMonth}
         />
       </PopoverContent>
     </Popover>
