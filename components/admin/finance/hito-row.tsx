@@ -60,6 +60,7 @@ export function HitoRow({
   projects,
   invoiceCtx,
   showContext = false,
+  extraActions,
 }: {
   item: HitoRowItem;
   clients: { id: string; name: string }[];
@@ -67,6 +68,8 @@ export function HitoRow({
   invoiceCtx: React.ComponentProps<typeof QuickInvoiceDialog>["clientsWithContext"];
   /** Show project and client in the meta line (lists that mix projects). */
   showContext?: boolean;
+  /** More row actions, before «Editar» (e.g. the payment receipt). */
+  extraActions?: React.ReactNode;
 }) {
   const d = describeReceivable(item);
   const Icon = PHASE_ICON[d.phase];
@@ -176,6 +179,7 @@ export function HitoRow({
             }}
           />
         ) : null}
+        {extraActions}
         <ReceivableDialog
           receivable={forReceivableDialog(item)}
           clients={clients}

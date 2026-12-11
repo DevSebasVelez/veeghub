@@ -22,6 +22,7 @@ import { PostRow } from "@/components/admin/marketing/post-chip";
 import { Button } from "@/components/ui/button";
 import { CollaboratorHome } from "@/components/admin/collaborator-home";
 import { requireUser } from "@/lib/auth/guards";
+import { getOverdueFeeCount } from "@/lib/admin/queries/fees";
 
 const PRIORITY_STYLES: Record<string, string> = {
   URGENT:
@@ -43,9 +44,10 @@ export default async function AdminPage() {
   const user = await requireUser();
   if (user.role !== "ADMIN") return <CollaboratorHome user={user} />;
 
-  const [dashboard, todayPosts] = await Promise.all([
+  const [dashboard, todayPosts, overdueFees] = await Promise.all([
     getAdminDashboardData(),
     getTodayPosts(),
+    getOverdueFeeCount(),
   ]);
   const {
     now,
@@ -88,6 +90,21 @@ export default async function AdminPage() {
           </Button>
         </div>
       </div>
+
+      {overdueFees > 0 ? (
+        <Link
+          href="/admin/finanzas/fees"
+          className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-3.5 text-sm transition-colors hover:bg-red-100/70 dark:border-red-900/60 dark:bg-red-950/30 dark:hover:bg-red-950/50"
+        >
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="flex-1 text-red-800 dark:text-red-200">
+            {overdueFees === 1
+              ? "1 fee mensual vencido sin cobrar."
+              : `${overdueFees} fees mensuales vencidos sin cobrar.`}
+          </span>
+          <span className="text-xs font-medium text-red-700 dark:text-red-300">Ver fees</span>
+        </Link>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

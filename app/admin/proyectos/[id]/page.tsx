@@ -27,6 +27,8 @@ import {
 import { TaskDialog } from "@/components/admin/dialogs/task-dialog";
 import { ProjectMeetingsPanel } from "@/components/admin/project-meetings-panel";
 import { ProjectTeam } from "@/components/admin/project-team";
+import { ProjectFeeCard } from "@/components/admin/finance/project-fee-card";
+import { currentMonthKey } from "@/lib/admin/finance/period";
 import { projectScope, requireProjectAccess } from "@/lib/auth/guards";
 import { ConfirmActionButton } from "@/components/admin/finance/confirm-action-button";
 import { HitoRow } from "@/components/admin/finance/hito-row";
@@ -148,6 +150,11 @@ export default async function ProjectDetailPage({
       meetings: {
         orderBy: { startsAt: "desc" },
         take: 30,
+      },
+      // The running fee first, else the latest one.
+      fees: {
+        orderBy: [{ active: "desc" }, { createdAt: "desc" }],
+        take: 1,
       },
       receivables: {
         include: {
@@ -765,6 +772,12 @@ export default async function ProjectDetailPage({
           ...(isAdmin ? {
           pagos: (
           <div className="space-y-5">
+            <ProjectFeeCard
+              projectId={id}
+              fee={project.fees[0] ?? null}
+              hasClient={Boolean(project.clientId)}
+              defaultStartDate={`${currentMonthKey()}-01`}
+            />
             {/* Hitos card */}
             <section className="rounded-2xl border bg-card">
               <div className="flex items-center justify-between gap-3 border-b px-5 py-4">

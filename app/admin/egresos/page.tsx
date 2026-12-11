@@ -623,6 +623,11 @@ async function CategoriesSection() {
                   {category.archived ? (
                     <Badge variant="outline">Archivada</Badge>
                   ) : null}
+                  {category.infrastructure ? (
+                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                      Infraestructura
+                    </span>
+                  ) : null}
                 </div>
                 <p className="truncate text-xs text-muted-foreground">
                   {category.description ? `${category.description} · ` : ""}
@@ -635,6 +640,7 @@ async function CategoriesSection() {
                     id: category.id,
                     name: category.name,
                     description: category.description,
+                    infrastructure: category.infrastructure,
                   }}
                 />
                 <ConfirmActionButton
