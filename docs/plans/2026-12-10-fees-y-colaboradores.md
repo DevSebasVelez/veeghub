@@ -1,6 +1,6 @@
 # Fees mensuales y rol Colaborador
 
-**Fecha:** 2026-12-10 · **Origen:** documento «Infraestructura VeegSoft · Estructura 2026», fase 2
+**Fecha:** 2026-12-10 · **Estado:** en producción desde 2026-12-10 · **Origen:** documento «Infraestructura VeegSoft · Estructura 2026», fase 2
 («Controlar en VeegHub»).
 
 ## Objetivo
@@ -22,6 +22,7 @@
 | 7 | Cada mes el fee crea un `Receivable` normal (`feeId` + `feePeriod`, único) → se paga, factura y emite comprobante con lo que ya existe. |
 | 8 | Generación automática en el cron de 15 min (`/api/cron/marketing`) y botón «Generar cobros». Idempotente; crea como mucho los 3 últimos períodos. |
 | 9 | Margen **simple**: fees del mes − costo mensual de infraestructura. Sin prorratear por proyecto. |
+| 11 | Infraestructura (Cloudflare, R2, worker) se queda en la cuenta VeegSoft. El acceso del colaborador se controla en VeegHub y con su membresía en cada servicio, no moviendo recursos a cuentas personales. |
 | 10 | Infraestructura = egresos de categorías marcadas «Servicios de infraestructura»: plantillas recurrentes activas (anuales /12) + gastos sueltos del mes, agrupados por proveedor (Vercel, Neon…). |
 
 ## Piezas
