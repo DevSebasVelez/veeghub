@@ -440,6 +440,8 @@ export const markExpensePaidSchema = z.object({
 export const expenseCategorySchema = z.object({
   name: requiredText,
   description: optionalText,
+  // Checkbox: present ("on") when ticked, absent otherwise.
+  infrastructure: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
 });
 
 export const payeeSchema = z.object({
@@ -566,4 +568,32 @@ export const changePasswordSchema = z
   .refine((d) => d.password === d.confirmPassword, {
     message: "Las contraseñas no coinciden.",
     path: ["confirmPassword"],
+  });
+
+// ─── Fees mensuales ─────────────────────────────────────────────────────────
+
+export const projectFeeSchema = z
+  .object({
+    projectId: requiredText,
+    amount: money.refine((v) => v > 0, "El fee debe ser mayor que cero."),
+    dayOfMonth: z.coerce
+      .number()
+      .int("Día inválido.")
+      .min(1, "El día debe estar entre 1 y 28.")
+      .max(28, "El día debe estar entre 1 y 28."),
+    startDate: z.preprocess(
+      coerceStr,
+      z
+        .string()
+        .trim()
+        .min(1, "Indica desde qué mes se cobra.")
+        .transform((v) => new Date(v)),
+    ),
+    endDate: optionalDate,
+    concept: optionalText,
+    notes: optionalText,
+  })
+  .refine((d) => !d.endDate || d.endDate >= d.startDate, {
+    message: "La fecha de fin debe ser posterior al inicio.",
+    path: ["endDate"],
   });

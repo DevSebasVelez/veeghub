@@ -2,6 +2,7 @@ import { runMarketingCron } from "@/lib/marketing/reminders";
 import { runMetaSync } from "@/lib/meta/sync";
 import { processPendingInvoices } from "@/lib/sri/issue";
 import { cronAuthorized } from "@/lib/security/cron-auth";
+import { generateFeeReceivables } from "@/lib/admin/services/fees";
 
 // Lee y escribe la base en cada pasada: nada que cachear.
 export const dynamic = "force-dynamic";
@@ -9,8 +10,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Recordatorios del calendario de marketing, sincronización de Meta Ads y
- * reintentos de las facturas electrónicas pendientes ante el SRI.
+ * Recordatorios del calendario de marketing, sincronización de Meta Ads,
+ * reintentos de las facturas electrónicas pendientes ante el SRI y cobros
+ * mensuales de los fees.
  * Debe llamarse cada 15 minutos con `Authorization: Bearer $CRON_SECRET`.
  * Vercel Hobby sólo permite crons diarios, así que lo dispara un Worker de
  * Cloudflare con Cron Trigger (plan de marketing, decisión 12). Es idempotente:
@@ -38,6 +40,17 @@ export async function GET(request: Request) {
     sri = { status: "failed" };
   }
 
+  // Cobros de los fees mensuales: crea el hito del mes de cada fee activo.
+  // Idempotente y barato; su fallo tampoco tumba lo demás.
+  let fees: unknown = null;
+  try {
+    fees = await generateFeeReceivables();
+    console.log("[fees] cron", fees);
+  } catch (error) {
+    console.error("[fees] cron falló", error);
+    fees = { status: "failed" };
+  }
+
   // Meta nunca debe tumbar los recordatorios: su fallo queda en el log y en
   // MetaAdAccount.lastSyncError, que la página de campañas muestra.
   let meta: unknown = null;
@@ -52,5 +65,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return Response.json({ ...result, meta, sri });
+  return Response.json({ ...result, meta, sri, fees });
 }

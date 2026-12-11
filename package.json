@@ -12,7 +12,8 @@
     "mkt:assets": "tsx scripts/import-assets.ts",
     "mkt:import": "tsx scripts/import-posts-industrias.ts",
     "mkt:ideas": "tsx scripts/import-banco-ideas.ts",
-    "meta:sync": "tsx scripts/meta-sync.ts"
+    "meta:sync": "tsx scripts/meta-sync.ts",
+    "fees:setup": "tsx scripts/fees-setup.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1048.0",

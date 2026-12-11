@@ -264,6 +264,7 @@ model Project {
   recurringExpenses RecurringExpense[]
   members           ProjectMember[]
   meetings          Meeting[]
+  fees              ProjectFee[]
   leadOrigin        Lead?              @relation("LeadProjectConversion")
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
@@ -330,9 +331,15 @@ model Receivable {
   invoice        Invoice?         @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   payments       Payment[]
   invoiceItems   InvoiceItem[]
+  /// Set when generated from a monthly fee: the fee and its period
+  /// ("2026-12"). The unique pair makes generation idempotent.
+  feeId          String?
+  fee            ProjectFee?      @relation(fields: [feeId], references: [id], onDelete: SetNull)
+  feePeriod      String?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
+  @@unique([feeId, feePeriod])
   @@index([clientId])
   @@index([projectId])
   @@index([status])
@@ -342,6 +349,31 @@ model Receivable {
   @@index([clientId, status, dueDate], map: "receivable_client_status_due_idx")
   @@index([projectId, status, createdAt], map: "receivable_project_status_created_idx")
   @@index([invoiceId, status], map: "receivable_invoice_status_idx")
+}
+
+// Fee mensual de un proyecto alojado en la infraestructura de VeegSoft
+// (docs/plans/2026-12-10-fees-y-colaboradores.md). Cada mes genera un hito
+// (Receivable) que se cobra, se factura y se paga como cualquier otro.
+model ProjectFee {
+  id          String       @id @default(cuid())
+  projectId   String
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount      Decimal      @db.Decimal(12, 2)
+  currency    String       @default("USD")
+  // Día de cobro, 1–28 para que exista en todos los meses.
+  dayOfMonth  Int
+  startDate   DateTime     @db.Date
+  endDate     DateTime?    @db.Date
+  active      Boolean      @default(true)
+  // Concepto del hito; por defecto «Fee mensual».
+  concept     String?
+  notes       String?
+  receivables Receivable[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([projectId, active])
+  @@index([active])
 }
 
 model Payment {
@@ -1021,6 +1053,9 @@ model ExpenseCategory {
   description       String?
   // Archivar en vez de borrar: los egresos históricos conservan su categoría.
   archived          Boolean            @default(false)
+  // Sus gastos son servicios de infraestructura (Vercel, Neon...): cuentan
+  // en el costo que se resta a los fees para el margen.
+  infrastructure    Boolean            @default(false)
   expenses          Expense[]
   recurringExpenses RecurringExpense[]
   createdAt         DateTime           @default(now())
