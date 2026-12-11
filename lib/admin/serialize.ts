@@ -65,9 +65,11 @@ export function forTaskDialog(t: {
   status: string;
   priority: string;
   dueDate: Date | null;
+  assigneeId?: string | null;
 }) {
   return {
     id: t.id,
+    assigneeId: t.assigneeId ?? null,
     projectId: t.projectId,
     title: t.title,
     description: t.description,
@@ -143,11 +145,15 @@ export function forMeeting(m: {
   notes: string | null;
   status: string;
   client?: { id: string; name: string } | null;
+  projectId?: string | null;
+  project?: { id: string; name: string } | null;
 }) {
   return {
     id: m.id,
     title: m.title,
     clientId: m.clientId,
+    projectId: m.projectId ?? null,
+    projectName: m.project?.name ?? null,
     startsAt: m.startsAt.toISOString(),
     endsAt: m.endsAt.toISOString(),
     meetLink: m.meetLink,

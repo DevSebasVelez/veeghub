@@ -2,8 +2,10 @@ import { Sparkles } from "lucide-react";
 
 import { MarketingNav } from "@/components/admin/marketing/marketing-nav";
 import { IconTile } from "@/components/admin/tone";
+import { requireAdmin } from "@/lib/auth/guards";
 
-export default function MarketingLayout({ children }: { children: React.ReactNode }) {
+export default async function MarketingLayout({ children }: { children: React.ReactNode }) {
+  await requireAdmin();
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">

@@ -83,3 +83,6 @@ export function ProjectAvatar({
     </div>
   );
 }
+
+/** A person of the team: same round initials as a client. */
+export const UserAvatar = ClientAvatar;

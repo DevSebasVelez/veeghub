@@ -7,6 +7,7 @@ import { TaskTitleEditor } from "@/components/admin/task-title-editor";
 import { TaskFilters } from "@/components/admin/task-filters";
 import { forTaskDialog } from "@/lib/admin/serialize";
 import { getTasksPageData } from "@/lib/admin/queries/tasks";
+import { requireUser } from "@/lib/auth/guards";
 import { formatDateOnly } from "@/lib/admin/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -42,10 +43,12 @@ export default async function TareasPage({
   searchParams: Promise<{ page?: string; proyecto?: string; completadas?: string }>;
 }) {
   const query = await searchParams;
+  const user = await requireUser();
   const projectFilter = query.proyecto ?? "all";
   const showDone = query.completadas === "1";
   const { page, pageSize, projects, tasks, total, pendingTotal, doneTotal } =
     await getTasksPageData({
+      user,
       pageParam: query.page,
       projectFilter,
       showDone,
@@ -185,6 +188,11 @@ export default async function TareasPage({
                           >
                             {priorityLabel[task.priority]}
                           </span>
+                          {task.assignee ? (
+                            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                              {task.assignee.name ?? task.assignee.email}
+                            </span>
+                          ) : null}
                           {task.dueDate ? (
                             <span
                               className={cn(

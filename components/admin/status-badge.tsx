@@ -2,6 +2,14 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const styles: Record<string, string> = {
+  SCHEDULED:
+    "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300",
+  ADMIN:
+    "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-300",
+  INACTIVE:
+    "border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400",
+  COLLABORATOR:
+    "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300",
   ACTIVE:
     "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
   COMPLETED:
@@ -69,6 +77,10 @@ const styles: Record<string, string> = {
 };
 
 const labels: Record<string, string> = {
+  SCHEDULED: "Programada",
+  ADMIN: "Administrador",
+  COLLABORATOR: "Colaborador",
+  INACTIVE: "Inactivo",
   ACTIVE: "Activo",
   COMPLETED: "Completado",
   PAUSED: "Pausado",

@@ -13,7 +13,9 @@ import { forMeeting } from "@/lib/admin/serialize";
 import {
   getClientOptions,
   getMeetingsInRange,
+  getProjectOptions,
 } from "@/lib/admin/queries/meetings";
+import { requireUser } from "@/lib/auth/guards";
 
 const VIEWS = ["mes", "semana", "agenda"] as const;
 type CalendarView = (typeof VIEWS)[number];
@@ -70,10 +72,13 @@ export default async function MeetingsPage({
   const vista = parseView(vistaParam);
   const anchor = parseAnchor(fechaParam);
   const { start, end } = rangeFor(vista, anchor);
+  const user = await requireUser();
+  const isAdmin = user.role === "ADMIN";
 
-  const [meetings, clients] = await Promise.all([
-    getMeetingsInRange(start, end),
-    getClientOptions(),
+  const [meetings, clients, projects] = await Promise.all([
+    getMeetingsInRange(start, end, user),
+    isAdmin ? getClientOptions() : Promise.resolve([]),
+    getProjectOptions(user),
   ]);
 
   return (
@@ -81,13 +86,17 @@ export default async function MeetingsPage({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Reuniones</h1>
         <p className="text-sm text-muted-foreground">
-          Agenda y calendario de reuniones con tus clientes.
+          {isAdmin
+            ? "Agenda y calendario de reuniones con tus clientes."
+            : "Reuniones de los proyectos asignados a ti."}
         </p>
       </div>
 
       <MeetingsCalendar
         meetings={meetings.map(forMeeting)}
         clients={clients}
+        projects={projects}
+        hideClient={!isAdmin}
         vista={vista}
         fecha={toIsoDate(anchor)}
       />

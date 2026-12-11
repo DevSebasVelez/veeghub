@@ -34,10 +34,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             image: true,
             passwordHash: true,
             role: true,
+            active: true,
           },
         });
 
-        if (!user) {
+        if (!user || !user.active) {
           return null;
         }
 

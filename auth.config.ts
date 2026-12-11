@@ -1,5 +1,7 @@
 import type { NextAuthConfig } from "next-auth";
 
+import { canAccessPath, isRole } from "@/lib/auth/permissions";
+
 const publicRoutes = ["/login"];
 
 export const authConfig = {
@@ -22,7 +24,11 @@ export const authConfig = {
       const isPublicRoute = publicRoutes.includes(pathname);
 
       if (pathname.startsWith("/admin")) {
-        return isLoggedIn && auth?.user?.role === "ADMIN";
+        if (!isLoggedIn) return false;
+        if (canAccessPath(auth?.user?.role, pathname)) return true;
+        // Signed in but not allowed here (a collaborator on a finance page):
+        // back to their home instead of the login, which would loop.
+        return Response.redirect(new URL("/admin", request.nextUrl));
       }
 
       if (isPublicRoute && isLoggedIn) {
@@ -42,7 +48,8 @@ export const authConfig = {
     session({ session, token }) {
       if (session.user && typeof token.id === "string") {
         session.user.id = token.id;
-        session.user.role = token.role === "ADMIN" ? token.role : "ADMIN";
+        // Unknown roles get the least access, never admin.
+        session.user.role = isRole(token.role) ? token.role : "COLLABORATOR";
       }
 
       return session;

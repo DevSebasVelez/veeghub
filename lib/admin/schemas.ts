@@ -148,6 +148,7 @@ export const taskSchema = z.object({
   status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "DONE"]),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]),
   dueDate: optionalDate,
+  assigneeId: optionalId,
 });
 
 export const receivableSchema = z.object({
@@ -218,6 +219,7 @@ export const meetingSchema = z
   .object({
     title: requiredText,
     clientId: optionalId,
+    projectId: optionalId,
     startsAt: requiredDateTime,
     endsAt: requiredDateTime,
     meetLink: optionalText.refine(
@@ -438,6 +440,8 @@ export const markExpensePaidSchema = z.object({
 export const expenseCategorySchema = z.object({
   name: requiredText,
   description: optionalText,
+  // Checkbox: present ("on") when ticked, absent otherwise.
+  infrastructure: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
 });
 
 export const payeeSchema = z.object({
@@ -535,3 +539,61 @@ export function formErrorMessage(error: unknown) {
 
   return "No se pudo guardar. Revisa los datos e intenta de nuevo.";
 }
+
+// ─── Usuarios (docs/plans/2026-12-10-fees-y-colaboradores.md) ───────────────
+
+const password = z
+  .string()
+  .min(10, "La contraseña debe tener al menos 10 caracteres.")
+  .max(200, "La contraseña es demasiado larga.");
+
+export const userSchema = z.object({
+  name: requiredText,
+  email: z.string().trim().toLowerCase().email("Correo inválido."),
+  role: z.enum(["ADMIN", "COLLABORATOR"]),
+  active: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
+  projectIds: idList,
+});
+
+export const newUserSchema = userSchema.extend({ password });
+
+export const passwordSchema = z.object({ password });
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Escribe tu contraseña actual."),
+    password,
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: "Las contraseñas no coinciden.",
+    path: ["confirmPassword"],
+  });
+
+// ─── Fees mensuales ─────────────────────────────────────────────────────────
+
+export const projectFeeSchema = z
+  .object({
+    projectId: requiredText,
+    amount: money.refine((v) => v > 0, "El fee debe ser mayor que cero."),
+    dayOfMonth: z.coerce
+      .number()
+      .int("Día inválido.")
+      .min(1, "El día debe estar entre 1 y 28.")
+      .max(28, "El día debe estar entre 1 y 28."),
+    startDate: z.preprocess(
+      coerceStr,
+      z
+        .string()
+        .trim()
+        .min(1, "Indica desde qué mes se cobra.")
+        .transform((v) => new Date(v)),
+    ),
+    endDate: optionalDate,
+    concept: optionalText,
+    notes: optionalText,
+  })
+  .refine((d) => !d.endDate || d.endDate >= d.startDate, {
+    message: "La fecha de fin debe ser posterior al inicio.",
+    path: ["endDate"],
+  });

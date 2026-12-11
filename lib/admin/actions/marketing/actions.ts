@@ -217,7 +217,7 @@ export async function setPostStatus(
       data: {
         status,
         ...(status === "APROBADO"
-          ? { approvedAt: new Date(), approvedById: session.user.id, error: null }
+          ? { approvedAt: new Date(), approvedById: session.id, error: null }
           : { approvedAt: null, approvedById: null }),
         // Back from an alert: let it alert again once re-approved.
         dueNotifiedAt: null,

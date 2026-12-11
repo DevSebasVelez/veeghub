@@ -11,10 +11,13 @@ import {
   Magnet,
   Megaphone,
   Newspaper,
+  UserCog,
   Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+
+import { canAccessPath, type Role } from "@/lib/auth/permissions";
 
 /**
  * Single source of the admin navigation: the sidebar, the mobile bar and the
@@ -89,9 +92,21 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/admin/drive", label: "Drive", icon: Folder, hint: "Archivos de clientes y proyectos" },
       { href: "/admin/credenciales", label: "Credenciales", icon: KeyRound, hint: "Accesos cifrados" },
+      { href: "/admin/usuarios", label: "Usuarios", icon: UserCog, hint: "Equipo, roles y proyectos asignados" },
     ],
   },
 ];
+
+/**
+ * The sections a role sees: items it may open (lib/auth/permissions.ts),
+ * without the sections left empty.
+ */
+export function navSectionsFor(role: Role): NavSection[] {
+  return NAV_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => canAccessPath(role, item.href)),
+  })).filter((section) => section.items.length > 0);
+}
 
 const ALL_ITEMS = NAV_SECTIONS.flatMap((section) =>
   section.items.map((item) => ({ ...item, section })),
