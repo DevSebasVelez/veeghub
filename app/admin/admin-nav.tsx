@@ -21,10 +21,11 @@ import {
 } from "@/components/ui/sidebar";
 import { UserMenu } from "@/components/admin/user-menu";
 import {
-  NAV_SECTIONS,
   isNavItemActive,
+  navSectionsFor,
   type NavBadges,
 } from "@/components/admin/nav-config";
+import type { Role } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
 
 function badgeLabel(value: number) {
@@ -35,9 +36,10 @@ export function AdminNav({
   user,
   badges = {},
 }: {
-  user: { name: string | null; email: string | null };
+  user: { name: string | null; email: string | null; role: Role };
   badges?: NavBadges;
 }) {
+  const sections = navSectionsFor(user.role);
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
 
@@ -64,7 +66,7 @@ export function AdminNav({
       </SidebarHeader>
 
       <SidebarContent className="gap-0 py-2">
-        {NAV_SECTIONS.map((section, index) => {
+        {sections.map((section, index) => {
           const labelId = `nav-${section.id}`;
 
           return (
@@ -137,7 +139,7 @@ export function AdminNav({
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">
-        <UserMenu name={user.name} email={user.email} />
+        <UserMenu name={user.name} email={user.email} role={user.role} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

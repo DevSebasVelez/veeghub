@@ -17,7 +17,7 @@ export async function savePushSubscription(
   input: PushSubscriptionInput,
 ): Promise<AdminFormState> {
   const session = await requireAdmin();
-  const userId = session.user?.id;
+  const userId = session.id;
 
   if (!userId) return { ok: false, error: "Sesión inválida." };
 

@@ -41,6 +41,7 @@ type MeetingProps = {
   id: string;
   title: string;
   clientId: string | null;
+  projectId?: string | null;
   startsAt: string;
   endsAt: string;
   meetLink: string | null;
@@ -51,6 +52,9 @@ type MeetingProps = {
 export function MeetingDialog({
   meeting,
   clients,
+  projects,
+  fixedProjectId,
+  hideClient = false,
   mode = "edit",
   defaultDate,
   trigger,
@@ -58,6 +62,12 @@ export function MeetingDialog({
 }: {
   meeting?: MeetingProps;
   clients: EntityOption[];
+  /** Offer a project select. Without it the meeting keeps its project. */
+  projects?: EntityOption[];
+  /** Meeting of this project (its ficha); the client follows the project. */
+  fixedProjectId?: string;
+  /** Collaborators do not pick clients: the server takes the project's. */
+  hideClient?: boolean;
   mode?: "create" | "edit";
   defaultDate?: string;
   trigger?: ReactNode;
@@ -135,7 +145,9 @@ export function MeetingDialog({
             {mode === "create" ? "Nueva reunión" : "Editar reunión"}
           </DialogTitle>
           <DialogDescription>
-            Define el horario, el cliente y el enlace de la videollamada.
+            {fixedProjectId || hideClient
+              ? "Define el horario y el enlace de la videollamada del proyecto."
+              : "Define el horario, el cliente y el enlace de la videollamada."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -149,14 +161,36 @@ export function MeetingDialog({
                 required
               />
             </Field>
-            <Field>
-              <FieldLabel>Cliente</FieldLabel>
-              <FormSelect
+            {hideClient || fixedProjectId ? (
+              <input
+                type="hidden"
                 name="clientId"
-                defaultValue={meeting?.clientId ?? "none"}
-                options={relationOptions(clients, "Sin cliente")}
+                value={fixedProjectId ? "" : (meeting?.clientId ?? "")}
               />
-            </Field>
+            ) : (
+              <Field>
+                <FieldLabel>Cliente</FieldLabel>
+                <FormSelect
+                  name="clientId"
+                  defaultValue={meeting?.clientId ?? "none"}
+                  options={relationOptions(clients, "Sin cliente")}
+                />
+              </Field>
+            )}
+            {fixedProjectId ? (
+              <input type="hidden" name="projectId" value={fixedProjectId} />
+            ) : projects ? (
+              <Field>
+                <FieldLabel>Proyecto</FieldLabel>
+                <FormSelect
+                  name="projectId"
+                  defaultValue={meeting?.projectId ?? (hideClient ? projects[0]?.id : "none") ?? "none"}
+                  options={hideClient ? projects.map((p) => ({ value: p.id, label: p.name })) : relationOptions(projects, "Sin proyecto")}
+                />
+              </Field>
+            ) : (
+              <input type="hidden" name="projectId" value={meeting?.projectId ?? ""} />
+            )}
             <Field>
               <FieldLabel>Fecha</FieldLabel>
               <DatePickerField

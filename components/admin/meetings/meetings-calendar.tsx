@@ -48,14 +48,20 @@ function capitalize(value: string) {
 export function MeetingsCalendar({
   meetings,
   clients,
+  projects,
+  hideClient = false,
   vista,
   fecha,
 }: {
   meetings: MeetingDTO[];
   clients: EntityOption[];
+  /** Projects a meeting can belong to (a collaborator's: theirs only). */
+  projects?: EntityOption[];
+  hideClient?: boolean;
   vista: CalendarView;
   fecha: string;
 }) {
+  const dialogScope = { projects, hideClient };
   const router = useRouter();
   const [selected, setSelected] = useState<MeetingDTO | null>(null);
   const [dayOpen, setDayOpen] = useState<string | null>(null);
@@ -152,7 +158,9 @@ export function MeetingsCalendar({
               { key: "agenda", label: "Agenda", href: viewHref("agenda") },
             ]}
           />
-          <MeetingDialog mode="create" clients={clients} defaultDate={fecha} />
+          {hideClient && !projects?.length ? null : (
+            <MeetingDialog mode="create" clients={clients} defaultDate={fecha} {...dialogScope} />
+          )}
         </div>
       </div>
 
@@ -176,6 +184,7 @@ export function MeetingsCalendar({
       <MeetingDetailsDialog
         meeting={selected}
         clients={clients}
+        {...dialogScope}
         onClose={() => setSelected(null)}
       />
 
@@ -209,6 +218,7 @@ export function MeetingsCalendar({
               <MeetingDialog
                 mode="create"
                 clients={clients}
+                {...dialogScope}
                 defaultDate={dayOpen ?? fecha}
                 onSaved={() => setDayOpen(null)}
               />

@@ -9,6 +9,7 @@ import { Pagination } from "@/components/admin/pagination";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { forProjectDialog } from "@/lib/admin/serialize";
 import { getProjectsPageData } from "@/lib/admin/queries/projects";
+import { requireUser } from "@/lib/auth/guards";
 import { formatCurrency, formatDateOnly } from "@/lib/admin/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,12 +60,15 @@ export default async function ProjectsPage({
   }>;
 }) {
   const params = await searchParams;
+  const user = await requireUser();
+  const isAdmin = user.role === "ADMIN";
   const q = params.q ?? "";
   const status = params.status ?? "";
   const clientId = params.clientId ?? "";
   const view = params.view === "list" ? "list" : "grid";
   const { page, pageSize, clients, allProjects, projects, total } =
     await getProjectsPageData({
+      user,
       pageParam: params.page,
       q,
       status,
@@ -87,12 +91,12 @@ export default async function ProjectsPage({
           <h1 className="text-2xl font-semibold tracking-tight">Proyectos</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {total} proyecto{total !== 1 ? "s" : ""}
-            {isFiltered ? " encontrados" : " en total"}.
+            {isFiltered ? " encontrados" : isAdmin ? " en total" : " asignados a ti"}.
           </p>
         </div>
         <div className="flex gap-2">
           <TaskDialog projects={allProjects} mode="create" />
-          <ProjectDialog clients={clients} mode="create" />
+          {isAdmin ? <ProjectDialog clients={clients} mode="create" /> : null}
         </div>
       </div>
 
@@ -101,9 +105,9 @@ export default async function ProjectsPage({
       </Suspense>
 
       {view === "grid" ? (
-        <GridView projects={projects} clients={clients} />
+        <GridView projects={projects} clients={clients} isAdmin={isAdmin} />
       ) : (
-        <ListView projects={projects} clients={clients} />
+        <ListView projects={projects} clients={clients} isAdmin={isAdmin} />
       )}
 
       <Pagination
@@ -131,11 +135,13 @@ function projectStats(project: ProjectRow) {
 function GridView({
   projects,
   clients,
+  isAdmin,
 }: {
   projects: ProjectRow[];
   clients: Array<{ id: string; name: string }>;
+  isAdmin: boolean;
 }) {
-  if (!projects.length) return <EmptyState />;
+  if (!projects.length) return <EmptyState isAdmin={isAdmin} />;
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -165,10 +171,12 @@ function GridView({
                   {project.name}
                 </Link>
               </div>
-              <ProjectDialog
-                project={forProjectDialog(project)}
-                clients={clients}
-              />
+              {isAdmin ? (
+                <ProjectDialog
+                  project={forProjectDialog(project)}
+                  clients={clients}
+                />
+              ) : null}
             </div>
 
             <CardContent className="flex flex-1 flex-col gap-3 pt-0">
@@ -220,11 +228,13 @@ function GridView({
 function ListView({
   projects,
   clients,
+  isAdmin,
 }: {
   projects: ProjectRow[];
   clients: Array<{ id: string; name: string }>;
+  isAdmin: boolean;
 }) {
-  if (!projects.length) return <EmptyState />;
+  if (!projects.length) return <EmptyState isAdmin={isAdmin} />;
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -236,7 +246,7 @@ function ListView({
               <TableHead>Cliente</TableHead>
               <TableHead>Estado</TableHead>
               <TableHead>Progreso</TableHead>
-              <TableHead>Por cobrar</TableHead>
+              {isAdmin ? <TableHead>Por cobrar</TableHead> : null}
               <TableHead>Vence</TableHead>
               <TableHead className="pr-5 text-right">Acciones</TableHead>
             </TableRow>
@@ -282,15 +292,17 @@ function ListView({
                       </span>
                     )}
                   </TableCell>
-                  <TableCell>
-                    {pendingBalance > 0 ? (
-                      <span className="font-mono text-sm font-medium text-amber-600 dark:text-amber-400">
-                        {formatCurrency(pendingBalance.toFixed(2))}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
+                  {isAdmin ? (
+                    <TableCell>
+                      {pendingBalance > 0 ? (
+                        <span className="font-mono text-sm font-medium text-amber-600 dark:text-amber-400">
+                          {formatCurrency(pendingBalance.toFixed(2))}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                  ) : null}
                   <TableCell className="text-sm text-muted-foreground">
                     {project.dueDate ? (
                       formatDateOnly(project.dueDate)
@@ -300,10 +312,12 @@ function ListView({
                   </TableCell>
                   <TableCell className="pr-5">
                     <div className="flex items-center justify-end gap-1">
-                      <ProjectDialog
-                        project={forProjectDialog(project)}
-                        clients={clients}
-                      />
+                      {isAdmin ? (
+                        <ProjectDialog
+                          project={forProjectDialog(project)}
+                          clients={clients}
+                        />
+                      ) : null}
                       <Button
                         asChild
                         variant="ghost"
@@ -326,10 +340,15 @@ function ListView({
   );
 }
 
-function EmptyState() {
+function EmptyState({ isAdmin }: { isAdmin: boolean }) {
   return (
-    <div className="flex items-center justify-center rounded-xl border border-dashed border-border py-20 text-sm text-muted-foreground">
-      No se encontraron proyectos.
+    <div className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-border px-6 py-20 text-center text-sm text-muted-foreground">
+      <span className="font-medium text-foreground">No se encontraron proyectos.</span>
+      {isAdmin ? (
+        <span>Crea uno con «Nuevo proyecto» o cambia los filtros.</span>
+      ) : (
+        <span>Cuando el administrador te asigne un proyecto, aparecerá aquí.</span>
+      )}
     </div>
   );
 }

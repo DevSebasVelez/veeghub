@@ -4,7 +4,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requireUser } from "@/lib/auth/guards";
 import { getNavBadges } from "@/lib/admin/queries/nav";
 import { AdminNav } from "@/app/admin/admin-nav";
 import { AdminHeaderTitle } from "@/components/admin/admin-header-title";
@@ -15,8 +15,9 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await requireAdmin();
-  const badges = await getNavBadges();
+  const user = await requireUser();
+  // Leads and marketing counters are admin matters.
+  const badges = user.role === "ADMIN" ? await getNavBadges() : {};
 
   return (
     <SidebarProvider>
@@ -27,10 +28,7 @@ export default async function AdminLayout({
         Saltar al contenido
       </a>
       <AdminNav
-        user={{
-          name: session.user?.name ?? null,
-          email: session.user?.email ?? null,
-        }}
+        user={{ name: user.name, email: user.email, role: user.role }}
         badges={badges}
       />
       <SidebarInset id="contenido" tabIndex={-1} className="min-w-0 outline-none">
@@ -41,7 +39,7 @@ export default async function AdminLayout({
         </header>
         <div className="flex-1 p-4 pb-28 md:p-6 md:pb-6">{children}</div>
       </SidebarInset>
-      <MobileNav badges={badges} />
+      <MobileNav badges={badges} role={user.role} />
     </SidebarProvider>
   );
 }

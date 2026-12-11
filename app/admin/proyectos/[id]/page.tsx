@@ -25,6 +25,11 @@ import {
   PaymentReceiptMenu,
 } from "@/components/admin/dialogs/receipt-dialogs";
 import { TaskDialog } from "@/components/admin/dialogs/task-dialog";
+import { ProjectMeetingsPanel } from "@/components/admin/project-meetings-panel";
+import { ProjectTeam } from "@/components/admin/project-team";
+import { ProjectFeeCard } from "@/components/admin/finance/project-fee-card";
+import { currentMonthKey } from "@/lib/admin/finance/period";
+import { projectScope, requireProjectAccess } from "@/lib/auth/guards";
 import { ConfirmActionButton } from "@/components/admin/finance/confirm-action-button";
 import { HitoRow } from "@/components/admin/finance/hito-row";
 import { ProjectExpensesPanel } from "@/components/admin/finance/project-expenses-panel";
@@ -126,6 +131,9 @@ export default async function ProjectDetailPage({
 }) {
   const { id } = await params;
   const { tab, folder: driveFolderParam } = await searchParams;
+  // A project the user may not see does not exist for them (404).
+  const user = await requireProjectAccess(id);
+  const isAdmin = user.role === "ADMIN";
 
   const project = await prisma.project.findUnique({
     where: { id },
@@ -133,6 +141,20 @@ export default async function ProjectDetailPage({
       client: true,
       tasks: {
         orderBy: [{ status: "asc" }, { priority: "asc" }, { dueDate: "asc" }],
+        include: { assignee: { select: { id: true, name: true, email: true } } },
+      },
+      members: {
+        orderBy: { createdAt: "asc" },
+        include: { user: { select: { id: true, name: true, email: true, active: true } } },
+      },
+      meetings: {
+        orderBy: { startsAt: "desc" },
+        take: 30,
+      },
+      // The running fee first, else the latest one.
+      fees: {
+        orderBy: [{ active: "desc" }, { createdAt: "desc" }],
+        take: 1,
       },
       receivables: {
         include: {
@@ -156,6 +178,7 @@ export default async function ProjectDetailPage({
       },
       comments: {
         orderBy: { createdAt: "desc" },
+        include: { author: { select: { name: true, email: true } } },
       },
       _count: { select: { files: true, expenses: true } },
     },
@@ -163,18 +186,21 @@ export default async function ProjectDetailPage({
 
   if (!project) notFound();
 
-  const [clients, projects, clientCtxCreate, projectPayments] =
+  const [clients, projects, clientCtxCreate, projectPayments, admins, collaborators] =
     await Promise.all([
       prisma.client.findMany({
+        // A collaborator only ever picks this project's client.
+        where: isAdmin ? {} : { id: project.clientId ?? "" },
         orderBy: { name: "asc" },
         select: { id: true, name: true },
       }),
       prisma.project.findMany({
+        where: projectScope(user),
         orderBy: { name: "asc" },
         select: { id: true, name: true },
       }),
       // Invoice context: open receivables for this project's client
-      project.clientId
+      isAdmin && project.clientId
         ? prisma.client.findUnique({
             where: { id: project.clientId },
             select: {
@@ -198,7 +224,8 @@ export default async function ProjectDetailPage({
           })
         : Promise.resolve(null),
       prisma.payment.findMany({
-        where: { receivable: { projectId: id } },
+        // Nothing of the project's money reaches a collaborator.
+        where: isAdmin ? { receivable: { projectId: id } } : { id: { in: [] } },
         orderBy: { paidAt: "desc" },
         include: {
           receivable: {
@@ -212,7 +239,25 @@ export default async function ProjectDetailPage({
           },
         },
       }),
+      // Admins see every project without being members: they can take tasks.
+      prisma.user.findMany({
+        where: { role: "ADMIN", active: true },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, email: true },
+      }),
+      isAdmin
+        ? prisma.user.findMany({
+            where: { role: "COLLABORATOR" },
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, email: true, active: true },
+          })
+        : Promise.resolve([]),
     ]);
+  const team = [
+    ...admins,
+    ...project.members.filter((m) => m.user.active).map((m) => m.user),
+  ];
+  const assignees = team.map((u) => ({ id: u.id, name: u.name ?? u.email }));
   const invoiceCtxCreate = clientCtxCreate
     ? [
         {
@@ -228,7 +273,14 @@ export default async function ProjectDetailPage({
     : [];
 
   // Drive data — contextual folder navigation
-  const driveFolderId = driveFolderParam ?? null;
+  // Only folders of this project: the param must not open someone else's.
+  const driveFolder = driveFolderParam
+    ? await prisma.driveFolder.findFirst({
+        where: { id: driveFolderParam, projectId: id },
+        select: { id: true },
+      })
+    : null;
+  const driveFolderId = driveFolder?.id ?? null;
   const driveFolderBase = `/admin/proyectos/${id}?tab=archivos`;
 
   const [driveFiles, driveFolders, driveBreadcrumb] = await Promise.all([
@@ -325,12 +377,18 @@ export default async function ProjectDetailPage({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge value={project.status} />
                   {project.client ? (
-                    <Link
-                      href={`/admin/clientes/${project.client.id}`}
-                      className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-                    >
-                      {project.client.name}
-                    </Link>
+                    isAdmin ? (
+                      <Link
+                        href={`/admin/clientes/${project.client.id}`}
+                        className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                      >
+                        {project.client.name}
+                      </Link>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {project.client.name}
+                      </span>
+                    )
                   ) : null}
                   {project.stack ? (
                     <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
@@ -389,7 +447,7 @@ export default async function ProjectDetailPage({
                       </Button>
                     </>
                   ) : null}
-                  {project.client ? (
+                  {isAdmin && project.client ? (
                     <Button asChild variant="outline" size="sm">
                       <Link href={`/admin/facturas/nueva?proyecto=${project.id}`}>
                         <Receipt className="size-4" />
@@ -397,7 +455,7 @@ export default async function ProjectDetailPage({
                       </Link>
                     </Button>
                   ) : null}
-                  {project.client ? (
+                  {isAdmin && project.client ? (
                     <AccountStatementDialog
                       client={{
                         id: project.client.id,
@@ -407,10 +465,12 @@ export default async function ProjectDetailPage({
                       project={{ id: project.id, name: project.name }}
                     />
                   ) : null}
-                  <ProjectDialog
-                    project={forProjectDialog(project)}
-                    clients={clients}
-                  />
+                  {isAdmin ? (
+                    <ProjectDialog
+                      project={forProjectDialog(project)}
+                      clients={clients}
+                    />
+                  ) : null}
                 </div>
               </div>
               {/* Nombre */}
@@ -425,7 +485,7 @@ export default async function ProjectDetailPage({
               ) : null}
               {/* Meta pills */}
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                {project.budget ? (
+                {isAdmin && project.budget ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-background/70 px-2.5 py-0.5 text-xs ring-1 ring-border">
                     <span className="text-muted-foreground">Presupuesto</span>
                     <span className="font-semibold text-foreground">
@@ -441,7 +501,7 @@ export default async function ProjectDetailPage({
                     </span>
                   </span>
                 ) : null}
-                {pendingBalance > 0 ? (
+                {isAdmin && pendingBalance > 0 ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:ring-amber-800">
                     {formatCurrency(pendingBalance.toFixed(2))} por cobrar
                   </span>
@@ -455,6 +515,21 @@ export default async function ProjectDetailPage({
                   </span>
                 ) : null}
               </div>
+              {/* Equipo */}
+              <ProjectTeam
+                projectId={id}
+                editable={isAdmin}
+                members={project.members.map((m) => ({
+                  id: m.user.id,
+                  name: m.user.name ?? m.user.email,
+                  active: m.user.active,
+                }))}
+                candidates={collaborators.map((c) => ({
+                  id: c.id,
+                  name: c.name ?? c.email,
+                  active: c.active,
+                }))}
+              />
             </div>
           </div>
         </CardContent>
@@ -467,8 +542,13 @@ export default async function ProjectDetailPage({
           { key: "tareas", label: "Tareas", count: project.tasks.length },
           { key: "notas", label: "Notas", count: project.comments.length },
           { key: "archivos", label: "Archivos", count: project._count.files },
-          { key: "pagos", label: "Pagos", count: project.receivables.length },
-          { key: "egresos", label: "Egresos", count: project._count.expenses },
+          { key: "reuniones", label: "Reuniones", count: project.meetings.length },
+          ...(isAdmin
+            ? [
+                { key: "pagos", label: "Pagos", count: project.receivables.length },
+                { key: "egresos", label: "Egresos", count: project._count.expenses },
+              ]
+            : []),
           { key: "credenciales", label: "Credenciales", count: project.credentials.length },
         ]}
         panels={{
@@ -488,6 +568,7 @@ export default async function ProjectDetailPage({
                   projects={projects}
                   mode="create"
                   fixedProjectId={id}
+                  assignees={assignees}
                 />
               </div>
               {project.tasks.length > 0 ? (
@@ -532,6 +613,7 @@ export default async function ProjectDetailPage({
                                 task={forTaskDialog(task)}
                                 projects={projects}
                                 fixedProjectId={id}
+                                assignees={assignees}
                               />
                             </div>
                           </div>
@@ -544,6 +626,11 @@ export default async function ProjectDetailPage({
                             >
                               {priorityLabel[task.priority]}
                             </span>
+                            {task.assignee ? (
+                              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                                {task.assignee.name ?? task.assignee.email}
+                              </span>
+                            ) : null}
                             {task.dueDate ? (
                               <span
                                 className={cn(
@@ -589,6 +676,7 @@ export default async function ProjectDetailPage({
                               task={forTaskDialog(task)}
                               projects={projects}
                               fixedProjectId={id}
+                              assignees={assignees}
                             />
                           </div>
                         </div>
@@ -608,6 +696,8 @@ export default async function ProjectDetailPage({
                   id: c.id,
                   body: c.body,
                   createdAt: c.createdAt.toISOString(),
+                  authorName: c.author ? (c.author.name ?? c.author.email) : null,
+                  canDelete: isAdmin || c.authorId === user.id,
                 }))}
                 projectId={id}
               />
@@ -661,8 +751,33 @@ export default async function ProjectDetailPage({
             />
           </div>
           ),
+          reuniones: (
+            <ProjectMeetingsPanel
+              projectId={id}
+              clients={clients}
+              hideClient={!isAdmin}
+              meetings={project.meetings.map((m) => ({
+                id: m.id,
+                title: m.title,
+                clientId: m.clientId,
+                projectId: m.projectId,
+                startsAt: m.startsAt.toISOString(),
+                endsAt: m.endsAt.toISOString(),
+                meetLink: m.meetLink,
+                notes: m.notes,
+                status: m.status,
+              }))}
+            />
+          ),
+          ...(isAdmin ? {
           pagos: (
           <div className="space-y-5">
+            <ProjectFeeCard
+              projectId={id}
+              fee={project.fees[0] ?? null}
+              hasClient={Boolean(project.clientId)}
+              defaultStartDate={`${currentMonthKey()}-01`}
+            />
             {/* Hitos card */}
             <section className="rounded-2xl border bg-card">
               <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
@@ -861,6 +976,7 @@ export default async function ProjectDetailPage({
             <ProjectExpensesPanel projectId={id} />
           </Suspense>
           ),
+          } : {}),
           credenciales: (
           <Card className="rounded-lg">
             <CardHeader className="pb-3">

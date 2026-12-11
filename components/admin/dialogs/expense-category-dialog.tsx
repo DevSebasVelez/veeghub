@@ -24,13 +24,19 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 
 export function ExpenseCategoryDialog({
   category,
   mode = "edit",
 }: {
-  category?: { id: string; name: string; description: string | null };
+  category?: {
+    id: string;
+    name: string;
+    description: string | null;
+    infrastructure?: boolean;
+  };
   mode?: "create" | "edit";
 }) {
   const [open, setOpen] = useState(false);
@@ -91,6 +97,20 @@ export function ExpenseCategoryDialog({
                 defaultValue={category?.description ?? ""}
               />
             </Field>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-muted/40 px-4 py-3">
+              <Checkbox
+                name="infrastructure"
+                defaultChecked={category?.infrastructure ?? false}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="block text-sm font-medium">Servicios de infraestructura</span>
+                <span className="block text-xs text-muted-foreground">
+                  Vercel, DigitalOcean, Neon, Cloudflare, Resend… Su costo mensual se resta a
+                  los fees para calcular el margen.
+                </span>
+              </span>
+            </label>
           </FieldGroup>
           <DialogSubmitFooter submitLabel="Guardar" saving={saving} />
         </form>

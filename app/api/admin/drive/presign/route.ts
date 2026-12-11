@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requireUser } from "@/lib/auth/guards";
 import { getR2UploadUrl } from "@/lib/storage/r2";
 import { compactId } from "@/lib/admin/slug";
 
@@ -13,7 +13,9 @@ function safeFileName(name: string) {
 }
 
 export async function GET(request: NextRequest) {
-  await requireAdmin();
+  // Only hands out an upload URL for a fresh key; registering the file
+  // (lib/admin/actions/drive) is where project access is checked.
+  await requireUser();
 
   const params = request.nextUrl.searchParams;
   const filename = params.get("filename");

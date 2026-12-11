@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useTheme } from "next-themes";
-import { ChevronsUpDown, Bell, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import Link from "next/link";
+import { ChevronsUpDown, Bell, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
 
 import { signOutAdmin } from "@/lib/admin/actions/auth/actions";
 import { NotificationsDialog } from "@/components/admin/notifications-dialog";
+import { ROLE_LABELS, type Role } from "@/lib/auth/permissions";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,9 +37,11 @@ function initials(name: string | null | undefined, email: string | null | undefi
 export function UserMenu({
   name,
   email,
+  role = "ADMIN",
 }: {
   name: string | null;
   email: string | null;
+  role?: Role;
 }) {
   const { theme, setTheme } = useTheme();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -60,7 +64,7 @@ export function UserMenu({
                 </div>
                 <div className="grid min-w-0 flex-1 text-left leading-tight">
                   <span className="truncate text-sm font-medium">
-                    {name ?? "Administrador"}
+                    {name ?? ROLE_LABELS[role]}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {email ?? ""}
@@ -99,10 +103,19 @@ export function UserMenu({
 
               <DropdownMenuSeparator />
 
-              <DropdownMenuItem onSelect={() => setNotificationsOpen(true)}>
-                <Bell className="size-4" />
-                Avisos de leads
+              <DropdownMenuItem asChild>
+                <Link href="/admin/cuenta">
+                  <UserRound className="size-4" />
+                  Mi cuenta
+                </Link>
               </DropdownMenuItem>
+
+              {role === "ADMIN" ? (
+                <DropdownMenuItem onSelect={() => setNotificationsOpen(true)}>
+                  <Bell className="size-4" />
+                  Avisos de leads
+                </DropdownMenuItem>
+              ) : null}
 
               <DropdownMenuSeparator />
 
