@@ -16,6 +16,10 @@ type Comment = {
   id: string;
   body: string;
   createdAt: string;
+  /** Who wrote it; older notes have no author. */
+  authorName?: string | null;
+  /** Collaborators delete only their own notes (the action enforces it). */
+  canDelete?: boolean;
 };
 
 export function CommentSection({
@@ -93,9 +97,11 @@ export function CommentSection({
               <div className="flex-1 rounded-lg border bg-muted/30 px-4 py-3">
                 <p className="whitespace-pre-wrap text-sm">{comment.body}</p>
                 <p className="mt-1.5 text-xs text-muted-foreground">
+                  {comment.authorName ? `${comment.authorName} · ` : ""}
                   {formatDate(comment.createdAt)}
                 </p>
               </div>
+              {comment.canDelete === false ? null : (
               <ConfirmationDialog
                 trigger={
                   <Button
@@ -112,6 +118,7 @@ export function CommentSection({
                 destructive
                 onConfirm={() => handleDelete(comment.id)}
               />
+              )}
             </div>
           ))}
         </div>

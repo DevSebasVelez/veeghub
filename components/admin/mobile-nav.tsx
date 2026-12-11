@@ -2,19 +2,43 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Magnet, Menu, Newspaper, CheckSquare } from "lucide-react";
+import {
+  BriefcaseBusiness,
+  CalendarDays,
+  CheckSquare,
+  LayoutDashboard,
+  Magnet,
+  Menu,
+  Newspaper,
+} from "lucide-react";
 
 import { useSidebar } from "@/components/ui/sidebar";
 import { activeNavItem, type NavBadges } from "@/components/admin/nav-config";
+import type { Role } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
 
 // The four places used daily from the phone; everything else is one tap away
 // in «Menú», which opens the full sidebar with its sections.
-const TABS = [
+type Tab = {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  badge?: "leads" | "marketing";
+};
+
+const ADMIN_TABS: Tab[] = [
   { href: "/admin", label: "Inicio", icon: LayoutDashboard },
-  { href: "/admin/leads", label: "Leads", icon: Magnet, badge: "leads" as const },
-  { href: "/admin/marketing", label: "Marketing", icon: Newspaper, badge: "marketing" as const },
+  { href: "/admin/leads", label: "Leads", icon: Magnet, badge: "leads" },
+  { href: "/admin/marketing", label: "Marketing", icon: Newspaper, badge: "marketing" },
   { href: "/admin/tareas", label: "Tareas", icon: CheckSquare },
+];
+
+// A collaborator's whole panel fits in the bar.
+const COLLABORATOR_TABS: Tab[] = [
+  { href: "/admin", label: "Inicio", icon: LayoutDashboard },
+  { href: "/admin/proyectos", label: "Proyectos", icon: BriefcaseBusiness },
+  { href: "/admin/tareas", label: "Tareas", icon: CheckSquare },
+  { href: "/admin/reuniones", label: "Reuniones", icon: CalendarDays },
 ];
 
 const itemClass = (active: boolean) =>
@@ -23,7 +47,14 @@ const itemClass = (active: boolean) =>
     active ? "bg-primary/10 text-primary" : "text-muted-foreground active:bg-muted",
   );
 
-export function MobileNav({ badges = {} }: { badges?: NavBadges }) {
+export function MobileNav({
+  badges = {},
+  role = "ADMIN",
+}: {
+  badges?: NavBadges;
+  role?: Role;
+}) {
+  const TABS = role === "ADMIN" ? ADMIN_TABS : COLLABORATOR_TABS;
   const pathname = usePathname();
   const { setOpenMobile, openMobile } = useSidebar();
   const current = activeNavItem(pathname)?.href;

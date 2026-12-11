@@ -9,9 +9,11 @@ import { getRecommendations, getSyncInfo } from "@/lib/admin/queries/campaigns";
 import { dayKeyInAppZone, minutesSince, shortAge } from "@/lib/admin/format";
 import { adsManagerUrl } from "@/lib/meta/campaign-kind";
 import { cn } from "@/lib/utils";
+import { requireAdmin } from "@/lib/auth/guards";
 
 /** F8: the hub reads stored data; the cron keeps it fresh (lib/meta/sync.ts). */
 export default async function CampaignsLayout({ children }: { children: React.ReactNode }) {
+  await requireAdmin();
   const [sync, recommendations] = await Promise.all([getSyncInfo(), getRecommendations(dayKeyInAppZone(new Date()))]);
   const urgent = recommendations.filter((rec) => rec.level === "alta").length;
 

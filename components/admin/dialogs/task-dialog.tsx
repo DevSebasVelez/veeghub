@@ -48,6 +48,7 @@ type TaskProps = {
   status: string;
   priority: string;
   dueDate: string | null;
+  assigneeId?: string | null;
 };
 
 export function TaskDialog({
@@ -55,11 +56,14 @@ export function TaskDialog({
   projects,
   mode = "edit",
   fixedProjectId,
+  assignees,
 }: {
   task?: TaskProps;
   projects: EntityOption[];
   mode?: "create" | "edit";
   fixedProjectId?: string;
+  /** The project's team, to pick who does it. Without it the task keeps its assignee. */
+  assignees?: EntityOption[];
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -144,10 +148,33 @@ export function TaskDialog({
                 />
               </Field>
             </div>
-            <Field>
-              <FieldLabel>Fecha límite</FieldLabel>
-              <DatePickerField name="dueDate" defaultValue={task?.dueDate} />
-            </Field>
+            {assignees ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel>Responsable</FieldLabel>
+                  <FormSelect
+                    name="assigneeId"
+                    defaultValue={task?.assigneeId ?? "none"}
+                    options={[
+                      { value: "none", label: "Sin asignar" },
+                      ...assignees.map((a) => ({ value: a.id, label: a.name })),
+                    ]}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>Fecha límite</FieldLabel>
+                  <DatePickerField name="dueDate" defaultValue={task?.dueDate} />
+                </Field>
+              </div>
+            ) : (
+              <>
+                <input type="hidden" name="assigneeId" value={task?.assigneeId ?? ""} />
+                <Field>
+                  <FieldLabel>Fecha límite</FieldLabel>
+                  <DatePickerField name="dueDate" defaultValue={task?.dueDate} />
+                </Field>
+              </>
+            )}
             <Field>
               <FieldLabel>Descripción</FieldLabel>
               <Textarea

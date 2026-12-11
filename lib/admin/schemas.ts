@@ -148,6 +148,7 @@ export const taskSchema = z.object({
   status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "DONE"]),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]),
   dueDate: optionalDate,
+  assigneeId: optionalId,
 });
 
 export const receivableSchema = z.object({
@@ -218,6 +219,7 @@ export const meetingSchema = z
   .object({
     title: requiredText,
     clientId: optionalId,
+    projectId: optionalId,
     startsAt: requiredDateTime,
     endsAt: requiredDateTime,
     meetLink: optionalText.refine(
@@ -535,3 +537,33 @@ export function formErrorMessage(error: unknown) {
 
   return "No se pudo guardar. Revisa los datos e intenta de nuevo.";
 }
+
+// ─── Usuarios (docs/plans/2026-12-10-fees-y-colaboradores.md) ───────────────
+
+const password = z
+  .string()
+  .min(10, "La contraseña debe tener al menos 10 caracteres.")
+  .max(200, "La contraseña es demasiado larga.");
+
+export const userSchema = z.object({
+  name: requiredText,
+  email: z.string().trim().toLowerCase().email("Correo inválido."),
+  role: z.enum(["ADMIN", "COLLABORATOR"]),
+  active: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
+  projectIds: idList,
+});
+
+export const newUserSchema = userSchema.extend({ password });
+
+export const passwordSchema = z.object({ password });
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Escribe tu contraseña actual."),
+    password,
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: "Las contraseñas no coinciden.",
+    path: ["confirmPassword"],
+  });

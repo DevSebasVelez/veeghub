@@ -45,10 +45,14 @@ import {
 export function MeetingDetailsDialog({
   meeting,
   clients,
+  projects,
+  hideClient,
   onClose,
 }: {
   meeting: MeetingDTO | null;
   clients: EntityOption[];
+  projects?: EntityOption[];
+  hideClient?: boolean;
   onClose: () => void;
 }) {
   const [updating, setUpdating] = useState(false);
@@ -158,6 +162,8 @@ export function MeetingDetailsDialog({
                 <MeetingDialog
                   meeting={meeting}
                   clients={clients}
+                  projects={projects}
+                  hideClient={hideClient}
                   onSaved={onClose}
                 />
                 <ConfirmationDialog

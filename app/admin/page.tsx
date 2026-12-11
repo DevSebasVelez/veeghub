@@ -20,6 +20,8 @@ import { getAdminDashboardData } from "@/lib/admin/queries/dashboard";
 import { getTodayPosts } from "@/lib/admin/queries/marketing";
 import { PostRow } from "@/components/admin/marketing/post-chip";
 import { Button } from "@/components/ui/button";
+import { CollaboratorHome } from "@/components/admin/collaborator-home";
+import { requireUser } from "@/lib/auth/guards";
 
 const PRIORITY_STYLES: Record<string, string> = {
   URGENT:
@@ -38,6 +40,9 @@ const PRIORITY_LABELS: Record<string, string> = {
 };
 
 export default async function AdminPage() {
+  const user = await requireUser();
+  if (user.role !== "ADMIN") return <CollaboratorHome user={user} />;
+
   const [dashboard, todayPosts] = await Promise.all([
     getAdminDashboardData(),
     getTodayPosts(),

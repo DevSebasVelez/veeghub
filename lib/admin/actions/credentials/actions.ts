@@ -4,17 +4,18 @@ import { revalidatePath } from "next/cache";
 
 import type { CredentialKind } from "@/app/generated/prisma/enums";
 import prisma from "@/lib/db/prisma";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { assertProjectTarget, requireUser } from "@/lib/auth/guards";
 import { credentialSchema, parseForm } from "@/lib/admin/schemas";
 import { decryptSecret, encryptSecret } from "@/lib/security/credentials";
 import { actionResult, actionState } from "@/lib/admin/actions/shared";
 import type { AdminFormState } from "@/lib/admin/actions/types";
 
 export async function createCredential(formData: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const user = await requireUser();
 
   return actionState(async () => {
     const data = parseForm(credentialSchema, formData);
+    await assertProjectTarget(user, data);
     const encrypted = data.secret ? encryptSecret(data.secret) : {};
 
     await prisma.credential.create({
@@ -32,14 +33,21 @@ export async function createCredential(formData: FormData): Promise<AdminFormSta
     });
 
     revalidatePath("/admin/credenciales");
+    if (data.projectId) revalidatePath(`/admin/proyectos/${data.projectId}`);
   });
 }
 
 export async function updateCredential(id: string, formData: FormData): Promise<AdminFormState> {
-  await requireAdmin();
+  const user = await requireUser();
 
   return actionState(async () => {
     const data = parseForm(credentialSchema, formData);
+    const current = await prisma.credential.findUniqueOrThrow({
+      where: { id },
+      select: { projectId: true, clientId: true },
+    });
+    await assertProjectTarget(user, current);
+    await assertProjectTarget(user, data);
     const encrypted = data.secret ? encryptSecret(data.secret) : {};
 
     await prisma.credential.update({
@@ -64,9 +72,16 @@ export async function updateCredential(id: string, formData: FormData): Promise<
 }
 
 export async function revealCredential(id: string) {
-  await requireAdmin();
+  const user = await requireUser();
 
   return actionResult(async () => {
+    const current = await prisma.credential.findUniqueOrThrow({
+      where: { id },
+      select: { projectId: true, clientId: true },
+    });
+    // A collaborator reveals only the credentials of their projects.
+    await assertProjectTarget(user, current);
+
     const credential = await prisma.credential.update({
       where: { id },
       data: { lastViewedAt: new Date() },
