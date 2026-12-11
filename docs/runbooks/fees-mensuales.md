@@ -35,8 +35,34 @@
 - Qué no ve: clientes, cobros, fees, facturas, egresos, reportes, leads, marketing, campañas, drive
   general, credenciales generales, usuarios.
 
+## Cómo se generan solos (worker de Cloudflare)
+
+- Vercel Hobby solo permite crons diarios, así que un **Worker de Cloudflare con Cron Trigger** (cuenta
+  VeegSoft) llama cada 15 min a `GET /api/cron/marketing` con `Authorization: Bearer $CRON_SECRET`.
+- Esa ruta hace, en orden: recordatorios de marketing, reintentos SRI, **cobros de fees** y sync de Meta.
+  Cada paso tiene su propio try/catch: si uno falla, los demás siguen.
+- El hito de cada fee aparece al inicio del mes, con fecha en su día de cobro. Las pasadas siguientes no
+  lo duplican (`@@unique([feeId, feePeriod])`).
+- Respaldo manual: botón «Generar cobros» en Cobros › Fees. Crear o editar un fee también genera su cobro.
+- Comprobar que corre: Cloudflare › Workers › el worker › Logs / Cron Events (una llamada cada 15 min).
+
+## Seguridad y accesos
+
+- **Endpoint del cron:** sin el header correcto responde 401 y no ejecuta nada (`lib/security/cron-auth.ts`,
+  comparación en tiempo constante). Si `CRON_SECRET` no está definido, nunca autoriza. Solo dispara tareas
+  idempotentes; no devuelve datos ni acepta parámetros.
+- **`CRON_SECRET`:** vive solo en las variables de Vercel y en el secreto del worker. Nunca en el repo ni
+  en documentos. Si se sospecha filtración: cambiar el valor en ambos lados y redesplegar.
+- **R2:** guarda archivos (Drive, XML/RIDE, comprobantes), no montos; los pagos están en Neon. El
+  colaborador solo descarga archivos de sus proyectos mediante URLs firmadas que valida VeegHub.
+- **Cuentas de servicio:** el colaborador no recibe la clave del Gmail de VeegSoft (da control de todo por
+  recuperación de contraseña). En Cloudflare, si necesita entrar, rol limitado (p. ej. solo DNS): sin R2 ni
+  Workers, donde vería el bucket completo o el secreto del cron.
+- El token de R2 de VeegHub debe estar limitado a su bucket.
+
 ## Diagnóstico
 
-- Respuesta del cron: campo `fees` → `{ created, skipped }`. `skipped` lista fees cuyo proyecto no tiene
+- Respuesta del cron: campo `fees` → `{ created, skipped }` (o `{ status: "failed" }` y el error en los
+  logs de Vercel con prefijo `[fees]`). `skipped` lista fees cuyo proyecto no tiene
   cliente.
 - Permisos: `lib/auth/permissions.ts` y su test.
